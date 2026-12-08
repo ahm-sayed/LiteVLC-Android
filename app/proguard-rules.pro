@@ -1,0 +1,2 @@
+-keep class is.xyz.mpv.** { *; }
+-dontwarn is.xyz.mpv.**

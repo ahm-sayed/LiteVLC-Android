@@ -1,0 +1,500 @@
+package com.ahmsayed.litevlc.ui
+
+import android.app.AlertDialog
+import android.content.Context
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.ProgressBar
+import android.widget.Spinner
+import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.ahmsayed.litevlc.LiteVlcApp
+import com.ahmsayed.litevlc.R
+import com.ahmsayed.litevlc.models.MediaProbeInfo
+import com.ahmsayed.litevlc.models.formatTime
+import com.ahmsayed.litevlc.services.AutoUpdaterService
+import com.ahmsayed.litevlc.services.ParsedMediaQuery
+import com.ahmsayed.litevlc.services.SubtitleAutoSyncService
+import com.ahmsayed.litevlc.services.SubtitleCandidate
+import com.ahmsayed.litevlc.services.SubtitleSearchService
+import com.ahmsayed.litevlc.services.UpdateCheckResult
+import com.ahmsayed.litevlc.services.VideoTrimService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.abs
+
+object OpenStreamDialog {
+    fun show(context: Context, onOpen: (String) -> Unit) {
+        val input = EditText(context).apply {
+            hint = "https://... or rtsp://..."
+            setTextColor(context.getColor(R.color.text_primary))
+            setHintTextColor(context.getColor(R.color.text_muted))
+            setPadding(40, 32, 40, 24)
+            isSingleLine = true
+        }
+        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Open Network Stream")
+            .setView(input)
+            .setPositiveButton("Play") { _, _ ->
+                val url = input.text.toString().trim()
+                if (url.isNotEmpty()) onOpen(url)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+}
+
+object UpdateDialog {
+    fun show(context: Context, scope: CoroutineScope) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_update, null)
+        val headline = view.findViewById<TextView>(R.id.updateHeadline)
+        val versionLine = view.findViewById<TextView>(R.id.updateVersionLine)
+        val banner = view.findViewById<TextView>(R.id.updateStatusBanner)
+        val notes = view.findViewById<TextView>(R.id.updateNotesText)
+        val progress = view.findViewById<ProgressBar>(R.id.updateProgress)
+        val progressText = view.findViewById<TextView>(R.id.updateProgressText)
+        val actionBtn = view.findViewById<TextView>(R.id.updateActionBtn)
+
+        val currentVer = AutoUpdaterService.getCurrentVersion()
+        versionLine.text = "Installed: v$currentVer"
+        banner.text = "Checking github.com/ahm-sayed/LiteVLC-Android..."
+
+        var activeJob: Job? = null
+        var latestResult: UpdateCheckResult? = null
+
+        val dlg = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setView(view)
+            .setNegativeButton("Close") { _, _ -> activeJob?.cancel() }
+            .create()
+        dlg.setOnDismissListener { activeJob?.cancel() }
+        dlg.show()
+
+        activeJob = scope.launch {
+            val res = AutoUpdaterService.checkForUpdate()
+            latestResult = res
+            versionLine.text = "Installed: v${res.currentVersion}   •   Latest: v${res.latestVersion}"
+            when {
+                !res.errorMessage.isNullOrBlank() -> {
+                    headline.text = "Update Check Failed"
+                    banner.text = res.errorMessage
+                    banner.setTextColor(context.getColor(R.color.accent_red))
+                }
+                res.updateAvailable -> {
+                    headline.text = "Update Available: ${res.tagName}"
+                    val mb = if (res.apkSizeBytes > 0) " (${AutoUpdaterService.formatMb(res.apkSizeBytes)})" else ""
+                    banner.text = "New version ready$mb — tap below to download & install."
+                    banner.setTextColor(context.getColor(R.color.accent_green))
+                    notes.text = res.releaseNotes.ifBlank { "Performance & feature improvements." }
+                    actionBtn.visibility = View.VISIBLE
+                }
+                else -> {
+                    headline.text = "You are up to date!"
+                    banner.text = "LiteVLC Android v${res.currentVersion} is the latest release."
+                    banner.setTextColor(context.getColor(R.color.accent_cyan))
+                    notes.text = res.releaseNotes
+                }
+            }
+        }
+
+        actionBtn.setOnClickListener {
+            val res = latestResult ?: return@setOnClickListener
+            actionBtn.isEnabled = false
+            actionBtn.alpha = 0.6f
+            progress.visibility = View.VISIBLE
+            progressText.visibility = View.VISIBLE
+            progress.progress = 0
+            progressText.text = "Downloading ${res.apkFileName}..."
+
+            activeJob = scope.launch {
+                try {
+                    val apk = AutoUpdaterService.downloadApk(context, res) { dl, tot ->
+                        scope.launch(Dispatchers.Main) {
+                            if (tot > 0L) {
+                                val pct = ((dl * 100L) / tot).toInt().coerceIn(0, 100)
+                                progress.progress = pct
+                                progressText.text = "${AutoUpdaterService.formatMb(dl)} / ${AutoUpdaterService.formatMb(tot)} ($pct%)"
+                            } else {
+                                progressText.text = "Downloaded ${AutoUpdaterService.formatMb(dl)}..."
+                            }
+                        }
+                    }
+                    progress.progress = 100
+                    progressText.text = "Launching installer..."
+                    AutoUpdaterService.launchApkInstaller(context, apk)
+                    dlg.dismiss()
+                } catch (ex: Throwable) {
+                    actionBtn.isEnabled = true
+                    actionBtn.alpha = 1f
+                    progressText.text = "Download failed: ${ex.message}"
+                }
+            }
+        }
+    }
+}
+
+object TrimVideoDialog {
+    fun show(
+        context: Context,
+        scope: CoroutineScope,
+        inputUriOrPath: String,
+        mediaTitle: String,
+        durationSec: Double,
+        getCurrentPos: () -> Double,
+        onSaved: (VideoTrimService.TrimResult) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_trim, null)
+        val startInput = view.findViewById<EditText>(R.id.trimStartInput)
+        val endInput = view.findViewById<EditText>(R.id.trimEndInput)
+        val curStartBtn = view.findViewById<TextView>(R.id.trimUseCurrentStartBtn)
+        val curEndBtn = view.findViewById<TextView>(R.id.trimUseCurrentEndBtn)
+        val progress = view.findViewById<ProgressBar>(R.id.trimProgress)
+        val status = view.findViewById<TextView>(R.id.trimStatusText)
+        val saveBtn = view.findViewById<TextView>(R.id.trimSaveBtn)
+
+        val curPos = getCurrentPos().coerceAtLeast(0.0)
+        val defaultEnd = if (durationSec > 5.0) (curPos + 30.0).coerceAtMost(durationSec) else curPos + 30.0
+        startInput.setText(formatTime(curPos))
+        endInput.setText(formatTime(defaultEnd))
+        status.text = if (durationSec > 0) "Video length: ${formatTime(durationSec)}" else ""
+
+        curStartBtn.setOnClickListener { startInput.setText(formatTime(getCurrentPos())) }
+        curEndBtn.setOnClickListener { endInput.setText(formatTime(getCurrentPos())) }
+
+        var job: Job? = null
+        val dlg = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setView(view)
+            .setNegativeButton("Close") { _, _ -> job?.cancel() }
+            .create()
+        dlg.setOnDismissListener { job?.cancel() }
+        dlg.show()
+
+        saveBtn.setOnClickListener {
+            val s = parseTimeInput(startInput.text.toString())
+            val e = parseTimeInput(endInput.text.toString())
+            if (s == null || e == null || e <= s + 0.1) {
+                status.text = "Enter valid Start < End times (e.g. 01:20 and 02:05)."
+                status.setTextColor(context.getColor(R.color.accent_amber))
+                return@setOnClickListener
+            }
+
+            saveBtn.isEnabled = false
+            saveBtn.alpha = 0.6f
+            progress.visibility = View.VISIBLE
+            progress.progress = 0
+            status.setTextColor(context.getColor(R.color.accent_cyan))
+            status.text = "Cutting clip losslessly..."
+
+            job = scope.launch {
+                try {
+                    val res = VideoTrimService.trimClip(context, inputUriOrPath, mediaTitle, s, e) { pct ->
+                        scope.launch(Dispatchers.Main) { progress.progress = (pct * 100).toInt().coerceIn(0, 100) }
+                    }
+                    onSaved(res)
+                    dlg.dismiss()
+                } catch (ex: Throwable) {
+                    saveBtn.isEnabled = true
+                    saveBtn.alpha = 1f
+                    status.setTextColor(context.getColor(R.color.accent_red))
+                    status.text = "Trim failed: ${ex.message}"
+                }
+            }
+        }
+    }
+
+    internal fun parseTimeInput(raw: String): Double? {
+        val parts = raw.trim().split(':').mapNotNull { it.trim().toDoubleOrNull() }
+        return when (parts.size) {
+            1 -> parts[0]
+            2 -> parts[0] * 60.0 + parts[1]
+            3 -> parts[0] * 3600.0 + parts[1] * 60.0 + parts[2]
+            else -> null
+        }
+    }
+}
+
+object SubtitleSearchDialog {
+    private val LANGS = listOf(
+        "Arabic (العربية)" to "ara",
+        "English" to "eng",
+        "Arabic + English" to "ara,eng",
+        "French" to "fre",
+        "Spanish" to "spa",
+        "German" to "ger",
+        "Turkish" to "tur",
+        "All Languages" to "all"
+    )
+
+    fun show(
+        context: Context,
+        scope: CoroutineScope,
+        currentVideoUriOrPath: String?,
+        directVideoPath: String?,
+        fallbackTitle: String?,
+        probe: MediaProbeInfo?,
+        preferredLang: String,
+        onPickLocalSubtitle: () -> Unit,
+        onSubtitleApplied: (savedFile: File, syncSummary: String, selectedLang: String) -> Unit
+    ) {
+        val parsed = SubtitleSearchService.parseMediaFile(context, directVideoPath ?: currentVideoUriOrPath, fallbackTitle, probe)
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_subtitle_search, null)
+        val probeLine = view.findViewById<TextView>(R.id.subProbeLine)
+        val queryInput = view.findViewById<EditText>(R.id.subQueryInput)
+        val seasonInput = view.findViewById<EditText>(R.id.subSeasonInput)
+        val episodeInput = view.findViewById<EditText>(R.id.subEpisodeInput)
+        val langSpinner = view.findViewById<Spinner>(R.id.subLangSpinner)
+        val autoFindBtn = view.findViewById<TextView>(R.id.autoFindSyncBtn)
+        val browseBtn = view.findViewById<TextView>(R.id.browseAllSubsBtn)
+        val pickLocalBtn = view.findViewById<TextView>(R.id.pickLocalSubBtn)
+        val statusText = view.findViewById<TextView>(R.id.subStatusText)
+        val resultsRecycler = view.findViewById<RecyclerView>(R.id.subResultsRecycler)
+
+        if (probe != null && probe.hasAnySignal) {
+            val summary = probe.buildSummaryLine()
+            if (summary.isNotBlank()) {
+                probeLine.text = summary + (parsed.movieHash?.let { "  •  Hash OK" } ?: "")
+                probeLine.visibility = View.VISIBLE
+            }
+        }
+
+        queryInput.setText(parsed.title)
+        parsed.season?.let { seasonInput.setText(it.toString()) }
+        parsed.episode?.let { episodeInput.setText(it.toString()) }
+
+        val spinAdapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, LANGS.map { it.first })
+        langSpinner.adapter = spinAdapter
+        val selIdx = LANGS.indexOfFirst { it.second.equals(preferredLang, true) }.coerceAtLeast(0)
+        langSpinner.setSelection(selIdx)
+
+        var activeJob: Job? = null
+        var busy = false
+
+        lateinit var dlg: AlertDialog
+        val candAdapter = CandidateAdapter { cand ->
+            if (busy) return@CandidateAdapter
+            busy = true
+            statusText.text = "Downloading & syncing ${cand.displayTitle}..."
+            activeJob = scope.launch {
+                try {
+                    val (rawText, ext) = SubtitleSearchService.downloadSubtitleText(cand)
+                    var finalText = rawText
+                    var note = cand.matchBadge
+                    val localSource = directVideoPath ?: currentVideoUriOrPath
+                    if (ext.equals("srt", true) && !localSource.isNullOrBlank() && !localSource.startsWith("http", true)) {
+                        try {
+                            val fp = SubtitleAutoSyncService.getOrExtractVoiceFingerprint(
+                                context, localSource, probe?.durationSeconds ?: 0.0
+                            )
+                            val sync = withContext(Dispatchers.Default) {
+                                SubtitleAutoSyncService.analyzeSubtitleText(rawText, fp, ".srt")
+                            }
+                            if (sync.wasModified) {
+                                finalText = SubtitleAutoSyncService.transformSrtTimestamps(rawText, sync.speedScale, sync.offsetSeconds)
+                            }
+                            note = sync.summary
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    val saved = withContext(Dispatchers.IO) {
+                        SubtitleSearchService.saveSubtitleText(context, finalText, ext, cand, directVideoPath)
+                    }
+                    val chosenLang = LANGS[langSpinner.selectedItemPosition].second
+                    onSubtitleApplied(saved, note, chosenLang)
+                    dlg.dismiss()
+                } catch (ex: Throwable) {
+                    busy = false
+                    statusText.text = "Download failed: ${ex.message}"
+                }
+            }
+        }
+        resultsRecycler.layoutManager = LinearLayoutManager(context)
+        resultsRecycler.adapter = candAdapter
+
+        dlg = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setView(view)
+            .setNegativeButton("Close") { _, _ -> activeJob?.cancel() }
+            .create()
+        dlg.setOnDismissListener { activeJob?.cancel() }
+        dlg.show()
+
+        fun buildScoringCtx(title: String): ParsedMediaQuery {
+            val changed = title.isNotBlank() && parsed.title.isNotBlank() && !title.equals(parsed.title, true)
+            return if (changed) {
+                ParsedMediaQuery(probe = parsed.probe).apply { releaseTokens.addAll(parsed.releaseTokens) }
+            } else parsed
+        }
+
+        pickLocalBtn.setOnClickListener {
+            dlg.dismiss()
+            onPickLocalSubtitle()
+        }
+
+        browseBtn.setOnClickListener {
+            if (busy) return@setOnClickListener
+            busy = true
+            resultsRecycler.visibility = View.VISIBLE
+            statusText.text = "Searching OpenSubtitles & IMDB..."
+            activeJob = scope.launch {
+                try {
+                    val title = queryInput.text.toString().trim()
+                    val s = seasonInput.text.toString().toIntOrNull()?.takeIf { it > 0 }
+                    val e = episodeInput.text.toString().toIntOrNull()?.takeIf { it > 0 }
+                    val lang = LANGS[langSpinner.selectedItemPosition].second
+                    val resp = SubtitleSearchService.search(title, s, e, parsed.year, lang, buildScoringCtx(title))
+                    candAdapter.submit(resp.results)
+                    val prefix = resp.resolvedImdbInfo?.let { "$it • " } ?: ""
+                    statusText.text = if (resp.results.isNotEmpty()) "$prefix${resp.results.size} subtitles found (tap one to apply)" else "No subtitles found."
+                } catch (ex: Throwable) {
+                    statusText.text = "Search error: ${ex.message}"
+                } finally {
+                    busy = false
+                }
+            }
+        }
+
+        // 1-Click Auto-Find & Audio-Speech Sync Hero Flow!
+        autoFindBtn.setOnClickListener {
+            if (busy) return@setOnClickListener
+            busy = true
+            autoFindBtn.alpha = 0.6f
+            statusText.text = "Step 1/3: Searching best matching subtitles..."
+
+            activeJob = scope.launch {
+                try {
+                    val title = queryInput.text.toString().trim()
+                    val s = seasonInput.text.toString().toIntOrNull()?.takeIf { it > 0 }
+                    val e = episodeInput.text.toString().toIntOrNull()?.takeIf { it > 0 }
+                    val lang = LANGS[langSpinner.selectedItemPosition].second
+                    val resp = SubtitleSearchService.search(title, s, e, parsed.year, lang, buildScoringCtx(title))
+
+                    if (resp.results.isEmpty()) {
+                        statusText.text = "No subtitles found. Try shortening the title or changing language."
+                        busy = false
+                        autoFindBtn.alpha = 1f
+                        return@launch
+                    }
+
+                    val localSource = directVideoPath ?: currentVideoUriOrPath
+                    val isLocal = !localSource.isNullOrBlank() && !localSource.startsWith("http", true) && !localSource.startsWith("rtsp", true)
+
+                    val top = resp.results.sortedWith(
+                        compareByDescending<SubtitleCandidate> { it.isExactHash }
+                            .thenBy { it.fpsMismatched }
+                            .thenByDescending { it.format.equals("srt", true) }
+                            .thenByDescending { it.score }
+                    ).take(if (isLocal) 3 else 1)
+
+                    if (!isLocal) {
+                        val best = top.first()
+                        statusText.text = "Downloading ${best.displayTitle}..."
+                        val (text, ext) = SubtitleSearchService.downloadSubtitleText(best)
+                        val saved = withContext(Dispatchers.IO) {
+                            SubtitleSearchService.saveSubtitleText(context, text, ext, best, null)
+                        }
+                        onSubtitleApplied(saved, best.matchBadge, lang)
+                        dlg.dismiss()
+                        return@launch
+                    }
+
+                    statusText.text = "Step 2/3: Analyzing video speech & testing top ${top.size} matches..."
+                    val fpJob = async(Dispatchers.IO) {
+                        runCatching {
+                            SubtitleAutoSyncService.getOrExtractVoiceFingerprint(context, localSource, probe?.durationSeconds ?: 0.0)
+                        }.getOrNull()
+                    }
+                    val dlJobs = top.map { cand ->
+                        async(Dispatchers.IO) {
+                            runCatching {
+                                val (txt, ext) = SubtitleSearchService.downloadSubtitleText(cand)
+                                Triple(cand, txt, ext)
+                            }.getOrNull()
+                        }
+                    }
+
+                    val fp = fpJob.await()
+                    val downloaded = dlJobs.awaitAll().filterNotNull().filter { it.second.isNotBlank() }
+                    if (downloaded.isEmpty()) {
+                        statusText.text = "Could not download subtitle candidates. Try 'Browse All Results'."
+                        busy = false
+                        autoFindBtn.alpha = 1f
+                        return@launch
+                    }
+
+                    statusText.text = "Step 3/3: Aligning timing to speech..."
+                    val winner = if (fp != null) {
+                        withContext(Dispatchers.Default) {
+                            downloaded.map { (cand, txt, ext) ->
+                                val sync = if (ext.equals("srt", true)) {
+                                    SubtitleAutoSyncService.analyzeSubtitleText(txt, fp, ".srt")
+                                } else {
+                                    com.ahmsayed.litevlc.services.SubtitleSyncResult(false, summary = "Non-SRT (direct)")
+                                }
+                                val rank = sync.confidenceZ + (if (cand.isExactHash) 10.0 else 0.0)
+                                Pair(Triple(cand, txt, ext), Pair(sync, rank))
+                            }.maxBy { it.second.second }
+                        }
+                    } else {
+                        val first = downloaded.first()
+                        Pair(first, Pair(com.ahmsayed.litevlc.services.SubtitleSyncResult(false, summary = first.first.matchBadge), 0.0))
+                    }
+
+                    val (cand, rawText, ext) = winner.first
+                    val sync = winner.second.first
+                    var finalText = rawText
+                    if (sync.wasModified && (!cand.isExactHash || abs(sync.offsetSeconds) >= 0.6)) {
+                        finalText = SubtitleAutoSyncService.transformSrtTimestamps(rawText, sync.speedScale, sync.offsetSeconds)
+                    }
+                    val saved = withContext(Dispatchers.IO) {
+                        SubtitleSearchService.saveSubtitleText(context, finalText, ext, cand, directVideoPath)
+                    }
+                    val note = if (cand.isExactHash && !sync.wasModified) "Exact Hash Sync ✓" else sync.summary
+                    onSubtitleApplied(saved, note, lang)
+                    dlg.dismiss()
+                } catch (ex: Throwable) {
+                    statusText.text = "Auto-sync error: ${ex.message}"
+                    busy = false
+                    autoFindBtn.alpha = 1f
+                }
+            }
+        }
+    }
+
+    private class CandidateAdapter(private val onPick: (SubtitleCandidate) -> Unit) :
+        RecyclerView.Adapter<CandidateAdapter.VH>() {
+        private var list: List<SubtitleCandidate> = emptyList()
+        fun submit(items: List<SubtitleCandidate>) {
+            list = items
+            notifyDataSetChanged()
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_subtitle_candidate, parent, false)
+            return VH(v)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val c = list[position]
+            holder.title.text = c.displayTitle
+            holder.meta.text = c.metaLine
+            holder.badge.text = c.matchBadge
+            holder.itemView.setOnClickListener { onPick(c) }
+        }
+
+        override fun getItemCount(): Int = list.size
+
+        class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val title: TextView = v.findViewById(R.id.candTitle)
+            val meta: TextView = v.findViewById(R.id.candMeta)
+            val badge: TextView = v.findViewById(R.id.candBadge)
+        }
+    }
+}
