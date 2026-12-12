@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:text="Checking GitHub Releases..."
         android:textColor="@color/text_primary"
-        android:textSize="16sp"
+        android:textSize="16.5sp"
         android:textStyle="bold" />
 
     <TextView
@@ -34,14 +34,19 @@
         android:textColor="@color/accent_cyan"
         android:textSize="12.5sp" />
 
-    <TextView
-        android:id="@+id/updateNotesText"
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:maxLines="8"
-        android:textColor="@color/text_secondary"
-        android:textSize="12sp" />
+        android:layout_marginTop="10dp">
+
+        <TextView
+            android:id="@+id/updateNotesText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="10"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+    </ScrollView>
 
     <ProgressBar
         android:id="@+id/updateProgress"
@@ -73,6 +78,19 @@
         android:text="Download &amp; Install Update"
         android:textColor="#FFFFFF"
         android:textSize="13.5sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/updateRecheckBtn"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_pill"
+        android:gravity="center"
+        android:text="Check GitHub Again"
+        android:textColor="@color/text_primary"
+        android:textSize="12.5sp"
         android:textStyle="bold"
         android:visibility="gone" />
 </LinearLayout>

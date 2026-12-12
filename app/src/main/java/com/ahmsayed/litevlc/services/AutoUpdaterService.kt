@@ -2,7 +2,9 @@ package com.ahmsayed.litevlc.services
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.ahmsayed.litevlc.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -50,16 +52,36 @@ data class UpdateCheckResult(
 )
 
 /**
- * GitHub Auto-Updater for LiteVLC-Android:
- * - Always queries the full recent releases list with strict no-cache headers and picks the strictly highest SemVer.
- * - Automatically matches the device's CPU ABI (arm64-v8a / armeabi-v7a / x86_64) or universal APK.
- * - Downloads with live progress and launches Android's native Package Installer via FileProvider.
+ * GitHub Auto-Updater for LiteVLC-Android (same seamless flow as LiteVLC Windows):
+ * - Always queries the full recent GitHub releases list with strict no-cache headers and picks strictly highest SemVer.
+ * - Automatically matches the phone's CPU ABI (arm64-v8a / armeabi-v7a / x86_64) or universal APK.
+ * - Handles cross-host GitHub CDN redirects cleanly, downloads with live MB/% progress, checks Android 8+ install
+ *   permission, and auto-resumes installing the downloaded APK immediately upon returning from Settings.
  */
 object AutoUpdaterService {
     private const val REPO_OWNER = "ahm-sayed"
     private const val REPO_NAME = "LiteVLC-Android"
 
+    @Volatile
+    var pendingInstallApk: File? = null
+
     fun getCurrentVersion(): SemVer = SemVer.parse(BuildConfig.VERSION_NAME) ?: SemVer(1, 0, 0)
+
+    fun canInstallPackages(context: Context): Boolean {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+    }
+
+    fun openUnknownAppSourcesSettings(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
 
     suspend fun checkForUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
         val current = getCurrentVersion()
@@ -162,22 +184,41 @@ object AutoUpdaterService {
         dir.listFiles()?.forEach { if (it.name.endsWith(".apk", true)) it.delete() }
 
         val dest = File(dir, update.apkFileName.ifBlank { "LiteVLC-Android-${update.latestVersion}.apk" })
-        val conn = (URL(update.apkUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 60_000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "LiteVLC-Android/${update.currentVersion}")
-            setRequestProperty("Cache-Control", "no-cache, no-store")
-        }
+        var currentUrl = update.apkUrl
+        var hops = 0
+        var conn: HttpURLConnection? = null
+
         try {
-            if (conn.responseCode !in 200..299) {
-                throw IllegalStateException("Download failed (HTTP ${conn.responseCode})")
+            while (true) {
+                val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    instanceFollowRedirects = false
+                    setRequestProperty("User-Agent", "LiteVLC-Android/${update.currentVersion}")
+                }
+                val code = c.responseCode
+                if (code in setOf(301, 302, 303, 307, 308)) {
+                    val loc = c.getHeaderField("Location")
+                    c.disconnect()
+                    if (loc.isNullOrBlank() || ++hops > 6) {
+                        throw IllegalStateException("Too many redirects (HTTP $code)")
+                    }
+                    currentUrl = URL(URL(currentUrl), loc).toString()
+                    continue
+                }
+                conn = c
+                if (code !in 200..299) {
+                    throw IllegalStateException("Download failed (HTTP $code)")
+                }
+                break
             }
-            val total = conn.contentLengthLong.takeIf { it > 0L } ?: update.apkSizeBytes
+
+            val active = conn!!
+            val total = active.contentLengthLong.takeIf { it > 0L } ?: update.apkSizeBytes
             val buf = ByteArray(65536)
             var downloaded = 0L
             var lastEmit = 0L
-            conn.inputStream.use { input ->
+            active.inputStream.use { input ->
                 FileOutputStream(dest).use { out ->
                     while (true) {
                         val read = input.read(buf)
@@ -192,10 +233,29 @@ object AutoUpdaterService {
                     }
                 }
             }
+            if (!dest.exists() || dest.length() < 100_000L) {
+                throw IllegalStateException("Downloaded APK appears incomplete")
+            }
             dest
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
+    }
+
+    /**
+     * Launches Android's native Package Installer directly, or guides the user to allow
+     * "Install unknown apps" for LiteVLC first (saving pendingInstallApk to resume automatically on return).
+     * Returns true if the installer opened immediately, false if Settings opened to grant install permission.
+     */
+    fun installOrRequestPermission(context: Context, apkFile: File): Boolean {
+        if (!canInstallPackages(context)) {
+            pendingInstallApk = apkFile
+            openUnknownAppSourcesSettings(context)
+            return false
+        }
+        pendingInstallApk = null
+        launchApkInstaller(context, apkFile)
+        return true
     }
 
     fun launchApkInstaller(context: Context, apkFile: File) {

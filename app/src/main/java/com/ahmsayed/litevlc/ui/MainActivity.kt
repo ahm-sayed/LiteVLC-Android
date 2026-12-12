@@ -146,6 +146,14 @@ class MainActivity : AppCompatActivity(), MpvEngine.Listener {
         super.onResume()
         refreshSettingsSwitches()
         refreshMiniPlayer()
+
+        // If the user just returned from Android's "Install unknown apps" permission screen, launch the downloaded APK immediately!
+        val pendingApk = AutoUpdaterService.pendingInstallApk
+        if (pendingApk != null && pendingApk.exists() && AutoUpdaterService.canInstallPackages(this)) {
+            AutoUpdaterService.pendingInstallApk = null
+            AutoUpdaterService.launchApkInstaller(this, pendingApk)
+        }
+
         val snap = permissionSnapshot()
         val permChanged = snap != lastPermSnapshot
         lastPermSnapshot = snap
@@ -192,6 +200,10 @@ class MainActivity : AppCompatActivity(), MpvEngine.Listener {
 
         binding.refreshBtn.setOnClickListener {
             scanDeviceLibrary(showSpinner = true)
+        }
+
+        binding.headerUpdateBtn.setOnClickListener {
+            UpdateDialog.show(this, lifecycleScope)
         }
 
         binding.swipeRefresh.setOnRefreshListener {
@@ -660,9 +672,13 @@ class MainActivity : AppCompatActivity(), MpvEngine.Listener {
 
     private fun checkForUpdateSilently() {
         lifecycleScope.launch {
-            delay(2500L)
+            delay(2000L)
             val res = AutoUpdaterService.checkForUpdate()
             if (res.updateAvailable) {
+                binding.headerUpdateDot.visibility = View.VISIBLE
+                binding.headerUpdateText.text = "Update ${res.tagName}"
+                binding.headerUpdateBtn.setBackgroundResource(R.drawable.bg_pill_green)
+                binding.headerUpdateText.setTextColor(getColor(R.color.accent_green))
                 binding.navMoreDot.visibility = View.VISIBLE
                 binding.updateBadgePill.visibility = View.VISIBLE
                 binding.updateBadgePill.text = res.tagName

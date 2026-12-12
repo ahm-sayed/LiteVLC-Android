@@ -64,10 +64,7 @@ object UpdateDialog {
         val progress = view.findViewById<ProgressBar>(R.id.updateProgress)
         val progressText = view.findViewById<TextView>(R.id.updateProgressText)
         val actionBtn = view.findViewById<TextView>(R.id.updateActionBtn)
-
-        val currentVer = AutoUpdaterService.getCurrentVersion()
-        versionLine.text = "Installed: v$currentVer"
-        banner.text = "Checking github.com/ahm-sayed/LiteVLC-Android..."
+        val recheckBtn = view.findViewById<TextView>(R.id.updateRecheckBtn)
 
         var activeJob: Job? = null
         var latestResult: UpdateCheckResult? = null
@@ -79,41 +76,63 @@ object UpdateDialog {
         dlg.setOnDismissListener { activeJob?.cancel() }
         dlg.show()
 
-        activeJob = scope.launch {
-            val res = AutoUpdaterService.checkForUpdate()
-            latestResult = res
-            versionLine.text = "Installed: v${res.currentVersion}   •   Latest: v${res.latestVersion}"
-            when {
-                !res.errorMessage.isNullOrBlank() -> {
-                    headline.text = "Update Check Failed"
-                    banner.text = res.errorMessage
-                    banner.setTextColor(context.getColor(R.color.accent_red))
-                }
-                res.updateAvailable -> {
-                    headline.text = "Update Available: ${res.tagName}"
-                    val mb = if (res.apkSizeBytes > 0) " (${AutoUpdaterService.formatMb(res.apkSizeBytes)})" else ""
-                    banner.text = "New version ready$mb — tap below to download & install."
-                    banner.setTextColor(context.getColor(R.color.accent_green))
-                    notes.text = res.releaseNotes.ifBlank { "Performance & feature improvements." }
-                    actionBtn.visibility = View.VISIBLE
-                }
-                else -> {
-                    headline.text = "You are up to date!"
-                    banner.text = "LiteVLC Android v${res.currentVersion} is the latest release."
-                    banner.setTextColor(context.getColor(R.color.accent_cyan))
-                    notes.text = res.releaseNotes
+        fun runCheck() {
+            activeJob?.cancel()
+            val currentVer = AutoUpdaterService.getCurrentVersion()
+            headline.text = "Checking GitHub Releases..."
+            versionLine.text = "Installed: v$currentVer"
+            banner.text = "Searching github.com/ahm-sayed/LiteVLC-Android..."
+            banner.setTextColor(context.getColor(R.color.accent_cyan))
+            notes.text = ""
+            actionBtn.visibility = View.GONE
+            recheckBtn.visibility = View.GONE
+            progress.visibility = View.GONE
+            progressText.visibility = View.GONE
+
+            activeJob = scope.launch {
+                val res = AutoUpdaterService.checkForUpdate()
+                latestResult = res
+                versionLine.text = "Installed: v${res.currentVersion}   •   Latest: v${res.latestVersion}"
+                when {
+                    !res.errorMessage.isNullOrBlank() -> {
+                        headline.text = "Update Check Failed"
+                        banner.text = res.errorMessage
+                        banner.setTextColor(context.getColor(R.color.accent_red))
+                        recheckBtn.visibility = View.VISIBLE
+                    }
+                    res.updateAvailable -> {
+                        headline.text = "Update Available: ${res.tagName}"
+                        val mb = if (res.apkSizeBytes > 0) " (${AutoUpdaterService.formatMb(res.apkSizeBytes)})" else ""
+                        banner.text = "New version ready$mb — tap below to download & install directly on your phone."
+                        banner.setTextColor(context.getColor(R.color.accent_green))
+                        notes.text = res.releaseNotes.ifBlank { "Performance & feature improvements." }
+                        actionBtn.text = "Download & Install ${res.tagName}"
+                        actionBtn.isEnabled = true
+                        actionBtn.alpha = 1f
+                        actionBtn.visibility = View.VISIBLE
+                    }
+                    else -> {
+                        headline.text = "You are up to date!"
+                        banner.text = "LiteVLC Android v${res.currentVersion} is the latest release on GitHub."
+                        banner.setTextColor(context.getColor(R.color.accent_cyan))
+                        notes.text = res.releaseNotes
+                        recheckBtn.visibility = View.VISIBLE
+                    }
                 }
             }
         }
+
+        recheckBtn.setOnClickListener { runCheck() }
 
         actionBtn.setOnClickListener {
             val res = latestResult ?: return@setOnClickListener
             actionBtn.isEnabled = false
             actionBtn.alpha = 0.6f
+            recheckBtn.visibility = View.GONE
             progress.visibility = View.VISIBLE
             progressText.visibility = View.VISIBLE
             progress.progress = 0
-            progressText.text = "Downloading ${res.apkFileName}..."
+            progressText.text = "Connecting to GitHub (${res.apkFileName})..."
 
             activeJob = scope.launch {
                 try {
@@ -129,16 +148,28 @@ object UpdateDialog {
                         }
                     }
                     progress.progress = 100
-                    progressText.text = "Launching installer..."
-                    AutoUpdaterService.launchApkInstaller(context, apk)
-                    dlg.dismiss()
+                    val launchedNow = AutoUpdaterService.installOrRequestPermission(context, apk)
+                    if (launchedNow) {
+                        progressText.text = "Launching Android installer..."
+                        dlg.dismiss()
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Enable 'Allow from this source' then press Back to install automatically!",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        dlg.dismiss()
+                    }
                 } catch (ex: Throwable) {
                     actionBtn.isEnabled = true
                     actionBtn.alpha = 1f
                     progressText.text = "Download failed: ${ex.message}"
+                    recheckBtn.visibility = View.VISIBLE
                 }
             }
         }
+
+        runCheck()
     }
 }
 
