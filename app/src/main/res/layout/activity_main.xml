@@ -1,351 +1,719 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@color/bg_obsidian"
-    android:fitsSystemWindows="true">
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-    <!-- Top Brand Bar -->
+    <!-- ==================== CLEAN ANDROID TOP BAR ==================== -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:background="@color/bg_surface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="14dp">
+
+        <ImageButton
+            android:id="@+id/folderBackBtn"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_back"
+            android:contentDescription="Back"
+            android:visibility="gone" />
 
         <ImageView
+            android:id="@+id/brandLogo"
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:src="@drawable/ic_litevlc_logo"
             android:contentDescription="LiteVLC" />
 
         <TextView
-            android:layout_width="wrap_content"
+            android:id="@+id/headerTitleText"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:layout_marginStart="10dp"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="LiteVLC"
             android:textColor="@color/text_primary"
-            android:textSize="18sp"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/searchToggleBtn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_search"
+            android:contentDescription="Search" />
+
+        <ImageButton
+            android:id="@+id/refreshBtn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_refresh"
+            android:contentDescription="Refresh" />
+    </LinearLayout>
+
+    <!-- Collapsible Live Search Bar -->
+    <LinearLayout
+        android:id="@+id/searchBarContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/bg_surface"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/searchInput"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_pill"
+            android:hint="Search videos or songs..."
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_muted"
+            android:textSize="13.5sp" />
+
+        <ImageButton
+            android:id="@+id/searchCloseBtn"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="6dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_close"
+            android:contentDescription="Close Search" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+    <!-- ==================== PERMISSION ACCESS CARD (only if needed) ==================== -->
+    <LinearLayout
+        android:id="@+id/permissionBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_card"
+        android:orientation="vertical"
+        android:padding="14dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/permissionTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Allow Access to Videos &amp; Music"
+            android:textColor="@color/text_primary"
+            android:textSize="14.5sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/versionTagText"
-            android:layout_width="wrap_content"
+            android:id="@+id/permissionSubtitle"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="v1.0.0"
-            android:textColor="@color/text_muted"
-            android:textSize="11sp"
-            android:fontFamily="monospace" />
-
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/nowPlayingBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_pill_orange"
-            android:gravity="center"
-            android:paddingHorizontal="12dp"
-            android:text="Playing ▶"
-            android:textColor="@color/accent_orange_light"
-            android:textSize="11.5sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            android:layout_marginTop="4dp"
+            android:text="Grant storage access so LiteVLC automatically displays all videos, MKV movies, and songs on your phone."
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
 
         <LinearLayout
-            android:id="@+id/updateBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:background="@drawable/bg_pill"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="12dp">
-
-            <View
-                android:id="@+id/updateDot"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_pill_green"
-                android:visibility="gone" />
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/updateBtnText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Update"
+                android:id="@+id/grantPermissionBtn"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_accent_button"
+                android:gravity="center"
+                android:text="Allow Media"
+                android:textColor="#FFFFFF"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/allFilesAccessBtn"
+                android:layout_width="0dp"
+                android:layout_height="38dp"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_pill"
+                android:gravity="center"
+                android:text="All Files (MKV)"
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 
-    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
-
-    <!-- Quick Action Buttons -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="8dp">
-
-        <LinearLayout
-            android:id="@+id/openFileBtn"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_accent_button"
-            android:gravity="center"
-            android:orientation="horizontal">
-            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_folder" android:contentDescription="Open" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Open File" android:textColor="#FFFFFF" android:textSize="13sp" android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/openStreamBtn"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:layout_marginHorizontal="3dp"
-            android:background="@drawable/bg_card"
-            android:gravity="center"
-            android:orientation="horizontal">
-            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_stream" android:contentDescription="Stream" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Stream" android:textColor="@color/text_primary" android:textSize="13sp" android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/openPlaylistBtn"
-            android:layout_width="0dp"
-            android:layout_height="44dp"
-            android:layout_weight="1"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_card"
-            android:gravity="center"
-            android:orientation="horizontal">
-            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_playlist" android:contentDescription="Playlist" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Playlist" android:textColor="@color/text_primary" android:textSize="13sp" android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Quick Toggle Strip -->
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:scrollbars="none"
-        android:paddingHorizontal="14dp"
-        android:paddingBottom="8dp">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/toggleBoostChip"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_pill_orange"
-                android:gravity="center"
-                android:paddingHorizontal="11dp"
-                android:text="Boost: ON"
-                android:textColor="@color/accent_orange_light"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/toggleResumeChip"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_pill"
-                android:gravity="center"
-                android:paddingHorizontal="11dp"
-                android:text="Resume: ON"
-                android:textColor="@color/accent_cyan"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/toggleAutoSyncChip"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_pill_green"
-                android:gravity="center"
-                android:paddingHorizontal="11dp"
-                android:text="Auto-Sync: ON"
-                android:textColor="@color/accent_green"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/toggleFastSeekChip"
-                android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:background="@drawable/bg_pill_green"
-                android:gravity="center"
-                android:paddingHorizontal="11dp"
-                android:text="Fast Seek"
-                android:textColor="@color/accent_green"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </HorizontalScrollView>
-
-    <!-- Permission Banner (shown only if media scan permission not yet granted) -->
-    <LinearLayout
-        android:id="@+id/permissionBanner"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="14dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_card"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:padding="12dp"
-        android:visibility="gone">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Allow media access to browse your device videos &amp; music automatically."
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/grantPermissionBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginStart="10dp"
-            android:background="@drawable/bg_accent_button"
-            android:gravity="center"
-            android:paddingHorizontal="14dp"
-            android:text="Allow"
-            android:textColor="#FFFFFF"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <!-- Tabs: Videos | Audio | Recent + Mix All -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="40dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="14dp">
-
-        <TextView
-            android:id="@+id/tabVideos"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_pill_orange"
-            android:gravity="center"
-            android:paddingHorizontal="14dp"
-            android:text="Videos"
-            android:textColor="@color/accent_orange_light"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tabAudio"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_pill"
-            android:gravity="center"
-            android:paddingHorizontal="14dp"
-            android:text="Music"
-            android:textColor="@color/text_secondary"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tabRecent"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:background="@drawable/bg_pill"
-            android:gravity="center"
-            android:paddingHorizontal="14dp"
-            android:text="Recent"
-            android:textColor="@color/text_secondary"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
-
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
-
-        <LinearLayout
-            android:id="@+id/mixAllBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:background="@drawable/bg_pill"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="11dp">
-            <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/ic_shuffle" android:contentDescription="Mix" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:text="Mix All" android:textColor="@color/text_primary" android:textSize="11.5sp" android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <!-- Main Library RecyclerView + Empty View -->
+    <!-- ==================== CONTENT AREA (Videos / Music / More) ==================== -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:paddingHorizontal="12dp"
-        android:paddingTop="6dp">
+        android:layout_weight="1">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/libraryRecycler"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingBottom="18dp" />
-
+        <!-- VIDEOS & MUSIC LIST SCREEN -->
         <LinearLayout
-            android:id="@+id/emptyLibraryView"
+            android:id="@+id/mediaListScreen"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="28dp"
+            android:orientation="vertical">
+
+            <!-- Clean Sub-Header Bar (Videos: Folders/All toggle | Music: Count + Mix All) -->
+            <LinearLayout
+                android:id="@+id/subHeaderBar"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp">
+
+                <TextView
+                    android:id="@+id/modeFoldersChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_pill_orange"
+                    android:gravity="center"
+                    android:paddingHorizontal="14dp"
+                    android:text="Folders"
+                    android:textColor="@color/accent_orange_light"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/modeAllVideosChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center"
+                    android:paddingHorizontal="14dp"
+                    android:text="All Videos"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/countSummaryText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="10dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/mixAllBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_pill_orange"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="13dp">
+                    <ImageView android:layout_width="14dp" android:layout_height="14dp" android:src="@drawable/ic_shuffle" android:contentDescription="Mix" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:text="Mix All" android:textColor="@color/accent_orange_light" android:textSize="12sp" android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                android:id="@+id/swipeRefresh"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:paddingHorizontal="12dp">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/libraryRecycler"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="18dp" />
+
+                    <LinearLayout
+                        android:id="@+id/emptyLibraryView"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:padding="28dp"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:layout_width="64dp"
+                            android:layout_height="64dp"
+                            android:alpha="0.85"
+                            android:src="@drawable/ic_litevlc_logo"
+                            android:contentDescription="LiteVLC" />
+
+                        <TextView
+                            android:id="@+id/emptyLibraryTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="No videos found"
+                            android:textColor="@color/text_primary"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/emptyLibrarySubtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center"
+                            android:text="Pull down to refresh, or grant storage access above to see all files on your device."
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12.5sp" />
+
+                        <TextView
+                            android:id="@+id/emptyActionBtn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:layout_marginTop="16dp"
+                            android:background="@drawable/bg_accent_button"
+                            android:gravity="center"
+                            android:paddingHorizontal="20dp"
+                            android:text="Allow Storage Access"
+                            android:textColor="#FFFFFF"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </FrameLayout>
+            </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+        </LinearLayout>
+
+        <!-- MORE / BROWSE & SETTINGS SCREEN -->
+        <ScrollView
+            android:id="@+id/moreScreen"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
             android:visibility="gone">
 
-            <ImageView
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:src="@drawable/ic_litevlc_logo"
-                android:alpha="0.85"
-                android:contentDescription="LiteVLC" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <!-- Quick Open Section -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:text="OPEN MEDIA"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/openFileRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="14dp">
+                        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_folder" android:contentDescription="File" />
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:text="Pick File from Device" android:textColor="@color/text_primary" android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+                    <LinearLayout
+                        android:id="@+id/openStreamRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="14dp">
+                        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_stream" android:contentDescription="Stream" />
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:text="Open Network Stream (URL / IPTV)" android:textColor="@color/text_primary" android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+                    <LinearLayout
+                        android:id="@+id/openPlaylistRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="14dp">
+                        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_playlist" android:contentDescription="Playlist" />
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:text="Open Playlist (.xspf / .m3u8)" android:textColor="@color/text_primary" android:textSize="14sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Recent Playback Section -->
+                <TextView
+                    android:id="@+id/recentHeaderLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="RECENTLY PLAYED"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/recentListContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <!-- Clean Settings Section -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="PLAYBACK SETTINGS"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="14dp">
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchBoost"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:text="Audio Boost (Loud 200%, Zero-Lag)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13.5sp"
+                        app:thumbTint="@color/accent_orange"
+                        app:trackTint="#33415C" />
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchResume"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:text="Remember Watch Position"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13.5sp"
+                        app:thumbTint="@color/accent_orange"
+                        app:trackTint="#33415C" />
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchAutoSync"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:text="Auto-Sync Subtitles to Speech"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13.5sp"
+                        app:thumbTint="@color/accent_orange"
+                        app:trackTint="#33415C" />
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchFastSeek"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:text="Fast Zero-Lag Seek (±10s)"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13.5sp"
+                        app:thumbTint="@color/accent_orange"
+                        app:trackTint="#33415C" />
+                </LinearLayout>
+
+                <!-- Storage & App Update Section -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="STORAGE &amp; UPDATES"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/allFilesRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="14dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="All Files Access (MKV &amp; External .srt)"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13.5sp" />
+                            <TextView
+                                android:id="@+id/allFilesStatusText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Tap to enable full device scan"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+                    <LinearLayout
+                        android:id="@+id/updateRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="14dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Check for Updates"
+                                android:textColor="@color/text_primary"
+                                android:textSize="13.5sp" />
+                            <TextView
+                                android:id="@+id/versionSubtitleText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="LiteVLC Android v1.1.0"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/updateBadgePill"
+                            android:layout_width="wrap_content"
+                            android:layout_height="26dp"
+                            android:background="@drawable/bg_pill_green"
+                            android:gravity="center"
+                            android:paddingHorizontal="10dp"
+                            android:text="NEW"
+                            android:textColor="@color/accent_green"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <!-- ==================== FLOATING MINI NOW-PLAYING BAR ==================== -->
+    <LinearLayout
+        android:id="@+id/miniPlayerBar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="#151C2E"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:src="@drawable/ic_litevlc_logo"
+            android:contentDescription="Playing" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginHorizontal="10dp"
+            android:orientation="vertical">
 
             <TextView
-                android:id="@+id/emptyLibraryTitle"
-                android:layout_width="wrap_content"
+                android:id="@+id/miniPlayerTitle"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:text="No media found yet"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Now Playing"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/miniPlayerSub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Tap to open player"
+                android:textColor="@color/accent_orange_light"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/miniPlayPauseBtn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_pause"
+            android:contentDescription="Play/Pause" />
+
+        <ImageButton
+            android:id="@+id/miniNextBtn"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_skip_next"
+            android:contentDescription="Next" />
+    </LinearLayout>
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border_subtle" />
+
+    <!-- ==================== THUMB-FRIENDLY BOTTOM NAVIGATION BAR ==================== -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:background="@color/bg_surface"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp">
+
+        <LinearLayout
+            android:id="@+id/navVideos"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView
+                android:id="@+id/navVideosIcon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_video_library"
+                android:contentDescription="Videos" />
+            <TextView
+                android:id="@+id/navVideosLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:text="Tap 'Open File' to pick any video, audio, or playlist (.xspf/.m3u8) directly."
-                android:textColor="@color/text_secondary"
-                android:textSize="12.5sp" />
+                android:layout_marginTop="2dp"
+                android:text="Videos"
+                android:textColor="@color/accent_orange_light"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
-    </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/navMusic"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:orientation="vertical">
+            <ImageView
+                android:id="@+id/navMusicIcon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:src="@drawable/ic_music"
+                android:contentDescription="Music" />
+            <TextView
+                android:id="@+id/navMusicLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Music"
+                android:textColor="@color/text_secondary"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navMore"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:orientation="vertical">
+            <FrameLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content">
+                <ImageView
+                    android:id="@+id/navMoreIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_playlist"
+                    android:contentDescription="More" />
+                <View
+                    android:id="@+id/navMoreDot"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_gravity="top|end"
+                    android:background="@drawable/bg_pill_green"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <TextView
+                android:id="@+id/navMoreLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="More"
+                android:textColor="@color/text_secondary"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

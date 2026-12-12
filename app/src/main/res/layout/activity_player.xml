@@ -99,7 +99,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="98dp"
+        android:layout_marginTop="64dp"
         android:background="@drawable/bg_osd_pill"
         android:gravity="center"
         android:orientation="vertical"
@@ -132,7 +132,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="top|start"
         android:layout_marginStart="14dp"
-        android:layout_marginTop="98dp"
+        android:layout_marginTop="64dp"
         android:background="@drawable/bg_osd_pill"
         android:fontFamily="monospace"
         android:padding="10dp"
@@ -147,128 +147,67 @@
         android:layout_height="match_parent"
         android:fitsSystemWindows="true">
 
-        <!-- TOP BAR (2-row responsive header: full title + Playlist/Lock on Row 1, smart pills on Row 2) -->
+        <!-- CLEAN SINGLE-ROW ANDROID TOP BAR -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
             android:layout_gravity="top"
             android:background="@color/scrim_bar"
-            android:orientation="vertical"
-            android:paddingHorizontal="10dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <ImageButton
+                android:id="@+id/backBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_back"
+                android:contentDescription="Back" />
+
+            <TextView
+                android:id="@+id/playerTitleText"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_weight="1"
+                android:layout_marginHorizontal="6dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="LiteVLC"
+                android:textColor="@color/text_primary"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
 
-                <ImageButton
-                    android:id="@+id/backBtn"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_back"
-                    android:contentDescription="Back" />
+            <!-- Contextual subtitle sync pill (shown only while checking or synced) -->
+            <TextView
+                android:id="@+id/subSyncBtn"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_pill_green"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:text="Sync"
+                android:textColor="@color/accent_green"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
-                <TextView
-                    android:id="@+id/playerTitleText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:layout_marginHorizontal="6dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="LiteVLC"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+            <ImageButton
+                android:id="@+id/playlistToggleBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_playlist"
+                android:contentDescription="Playlist" />
 
-                <ImageButton
-                    android:id="@+id/playlistToggleBtn"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_playlist"
-                    android:contentDescription="Playlist" />
-
-                <ImageButton
-                    android:id="@+id/lockBtn"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_lock"
-                    android:contentDescription="Lock Screen" />
-            </LinearLayout>
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:paddingStart="6dp"
-                android:paddingEnd="4dp"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/subSyncBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="28dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill"
-                        android:gravity="center"
-                        android:paddingHorizontal="11dp"
-                        android:text="Sync"
-                        android:textColor="@color/text_primary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/autoSyncBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="28dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill_green"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="Auto: ON"
-                        android:textColor="@color/accent_green"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/boostBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="28dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill_orange"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="Boost"
-                        android:textColor="@color/accent_orange_light"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/hudBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="28dp"
-                        android:background="@drawable/bg_pill"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="HUD"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </HorizontalScrollView>
+            <ImageButton
+                android:id="@+id/moreToolsBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_more_vert"
+                android:contentDescription="More Options" />
         </LinearLayout>
 
         <!-- BOTTOM CONTROL DECK -->
@@ -333,172 +272,138 @@
                 android:secondaryProgressTint="#465A80"
                 android:thumbTint="@color/accent_orange" />
 
-            <!-- Transport Buttons Row -->
+            <!-- Clean Transport Row: Lock | Prev | -10s | Play/Pause | +10s | Next | Rotate -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingVertical="2dp">
+                android:paddingVertical="4dp">
+
+                <ImageButton
+                    android:id="@+id/lockBtn"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_lock"
+                    android:contentDescription="Lock Screen" />
+
+                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
 
                 <ImageButton
                     android:id="@+id/prevBtn"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_skip_previous"
                     android:contentDescription="Previous" />
 
                 <ImageButton
                     android:id="@+id/rewind10Btn"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_marginHorizontal="6dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_fast_rewind"
                     android:contentDescription="-10s" />
 
                 <ImageButton
                     android:id="@+id/playPauseBtn"
-                    android:layout_width="50dp"
-                    android:layout_height="50dp"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_marginHorizontal="6dp"
                     android:background="@drawable/bg_play_circle"
                     android:src="@drawable/ic_pause"
                     android:contentDescription="Play/Pause" />
 
                 <ImageButton
                     android:id="@+id/forward10Btn"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:layout_marginHorizontal="6dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_fast_forward"
                     android:contentDescription="+10s" />
 
                 <ImageButton
                     android:id="@+id/nextBtn"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_skip_next"
                     android:contentDescription="Next" />
+
+                <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+
+                <ImageButton
+                    android:id="@+id/rotateBtn"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_screen_rotation"
+                    android:contentDescription="Rotate" />
             </LinearLayout>
 
-            <!-- Feature Action Pills Strip -->
-            <HorizontalScrollView
+            <!-- Clean 4-Pill Essential Action Row (zero crowding on every phone screen!) -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:scrollbars="none">
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:orientation="horizontal">
 
-                <LinearLayout
+                <TextView
+                    android:id="@+id/speedBtn"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_height="32dp"
+                    android:layout_marginHorizontal="5dp"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center"
+                    android:paddingHorizontal="14dp"
+                    android:text="1x"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/speedBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="1.0x"
-                        android:textColor="@color/text_primary"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/audioTrackBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginHorizontal="5dp"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center"
+                    android:paddingHorizontal="14dp"
+                    android:text="Audio"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/audioTrackBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="Audio"
-                        android:textColor="@color/text_primary"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/subTrackBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginHorizontal="5dp"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center"
+                    android:paddingHorizontal="14dp"
+                    android:text="Subtitles"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
 
-                    <TextView
-                        android:id="@+id/subTrackBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill"
-                        android:gravity="center"
-                        android:paddingHorizontal="11dp"
-                        android:text="CC"
-                        android:textColor="@color/text_primary"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/aspectBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="Fit"
-                        android:textColor="@color/text_primary"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/fastSeekBtn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_pill_green"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="Fast Seek"
-                        android:textColor="@color/accent_green"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <ImageButton
-                        android:id="@+id/trimBtn"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:layout_marginEnd="4dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@drawable/ic_trim"
-                        android:contentDescription="Trim Clip" />
-
-                    <ImageButton
-                        android:id="@+id/screenshotBtn"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:layout_marginEnd="4dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@drawable/ic_screenshot"
-                        android:contentDescription="Screenshot" />
-
-                    <ImageButton
-                        android:id="@+id/rotateBtn"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:layout_marginEnd="4dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@drawable/ic_screen_rotation"
-                        android:contentDescription="Rotate" />
-
-                    <ImageButton
-                        android:id="@+id/pipBtn"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:src="@drawable/ic_pip"
-                        android:contentDescription="Picture-in-Picture" />
-                </LinearLayout>
-            </HorizontalScrollView>
+                <TextView
+                    android:id="@+id/aspectBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginHorizontal="5dp"
+                    android:background="@drawable/bg_pill"
+                    android:gravity="center"
+                    android:paddingHorizontal="14dp"
+                    android:text="Fit"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 

@@ -1,8 +1,10 @@
 package com.ahmsayed.litevlc
 
+import com.ahmsayed.litevlc.models.LibraryItem
 import com.ahmsayed.litevlc.models.MediaProbeInfo
 import com.ahmsayed.litevlc.models.PlaylistItem
 import com.ahmsayed.litevlc.services.AutoUpdaterService
+import com.ahmsayed.litevlc.services.MediaLibraryService
 import com.ahmsayed.litevlc.services.PlaylistFileService
 import com.ahmsayed.litevlc.services.SemVer
 import com.ahmsayed.litevlc.services.SubtitleAutoSyncService
@@ -272,5 +274,79 @@ class LiteVlcUnitTests {
         assertEquals(90.0, TrimVideoDialog.parseTimeInput("01:30")!!, 0.001)
         assertEquals(3723.5, TrimVideoDialog.parseTimeInput("1:02:03.5")!!, 0.001)
         assertNull(TrimVideoDialog.parseTimeInput("not-a-time"))
+    }
+
+    @Test
+    fun mediaLibraryService_classifiesAllCommonVideoAndAudioFormats() {
+        assertEquals(1, MediaLibraryService.classifyExtension("Movie.2025.1080p.mkv"))
+        assertEquals(1, MediaLibraryService.classifyExtension("clip.MP4"))
+        assertEquals(1, MediaLibraryService.classifyExtension("capture.avi"))
+        assertEquals(1, MediaLibraryService.classifyExtension("stream.ts"))
+        assertEquals(2, MediaLibraryService.classifyExtension("song.mp3"))
+        assertEquals(2, MediaLibraryService.classifyExtension("voice.opus"))
+        assertEquals(2, MediaLibraryService.classifyExtension("lossless.FLAC"))
+        assertEquals(2, MediaLibraryService.classifyExtension("track.m4a"))
+        assertEquals(0, MediaLibraryService.classifyExtension("subtitle.srt"))
+        assertEquals(0, MediaLibraryService.classifyExtension("README"))
+    }
+
+    @Test
+    fun mediaLibraryService_dedupesMergesMetadataAndGroupsFolders() {
+        val map = LinkedHashMap<String, LibraryItem>()
+        // MediaStore record (has content:// URI + duration)
+        MediaLibraryService.mergeItem(
+            map,
+            LibraryItem(
+                uri = "content://media/external/video/media/42",
+                filePath = "/storage/emulated/0/Movies/film.mkv",
+                title = "film.mkv",
+                folderName = "Movies",
+                durationMs = 7200_000L,
+                sizeBytes = 1_500_000_000L,
+                isAudio = false,
+                dateModifiedSec = 1000L,
+                folderPath = "/storage/emulated/0/Movies"
+            )
+        )
+        // Filesystem record for same file (duration=0, file:// URI) -> should merge, NOT duplicate!
+        MediaLibraryService.mergeItem(
+            map,
+            LibraryItem(
+                uri = "file:///storage/emulated/0/Movies/film.mkv",
+                filePath = "/storage/emulated/0/Movies/film.mkv",
+                title = "film.mkv",
+                folderName = "Movies",
+                durationMs = 0L,
+                sizeBytes = 1_500_000_000L,
+                isAudio = false,
+                dateModifiedSec = 1000L,
+                folderPath = "/storage/emulated/0/Movies"
+            )
+        )
+        // Second newer file in Download folder
+        MediaLibraryService.mergeItem(
+            map,
+            LibraryItem(
+                uri = "file:///storage/emulated/0/Download/episode1.mkv",
+                filePath = "/storage/emulated/0/Download/episode1.mkv",
+                title = "episode1.mkv",
+                folderName = "Download",
+                durationMs = 2400_000L,
+                sizeBytes = 500_000_000L,
+                isAudio = false,
+                dateModifiedSec = 2000L,
+                folderPath = "/storage/emulated/0/Download"
+            )
+        )
+
+        assertEquals(2, map.size)
+        val merged = map.values.first { it.title == "film.mkv" }
+        assertTrue(merged.uri.startsWith("content://"))
+        assertEquals(7200_000L, merged.durationMs)
+
+        val folders = MediaLibraryService.groupIntoFolders(map.values.sortedByDescending { it.dateModifiedSec })
+        assertEquals(2, folders.size)
+        assertEquals("Download", folders[0].name)
+        assertEquals("Movies", folders[1].name)
     }
 }

@@ -208,7 +208,7 @@ class MpvEngine(private val appContext: Context) : MPV.EventObserver {
             m.attachSurface(surface)
             m.setOptionString("force-window", "yes")
             m.setPropertyString("vo", "gpu")
-            m.setOptionString("vid", "auto")
+            m.setPropertyString("vid", "auto")
         }
     }
 
@@ -224,7 +224,8 @@ class MpvEngine(private val appContext: Context) : MPV.EventObserver {
         synchronized(lock) {
             if (!hasSurface) return
             hasSurface = false
-            // Switch VO to null before detaching Surface so background audio keeps playing without GL crash!
+            // Disable video track first so MediaCodec never reopens on a null surface, while audio keeps playing smoothly!
+            m.setPropertyString("vid", "no")
             m.setPropertyString("vo", "null")
             m.setOptionString("force-window", "no")
             m.detachSurface()

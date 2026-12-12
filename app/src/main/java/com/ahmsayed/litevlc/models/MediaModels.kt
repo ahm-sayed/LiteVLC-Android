@@ -115,19 +115,48 @@ data class LibraryItem(
     val folderName: String,
     val durationMs: Long,
     val sizeBytes: Long,
-    val isAudio: Boolean
+    val isAudio: Boolean,
+    val artist: String = "",
+    val albumId: Long = 0L,
+    val dateModifiedSec: Long = 0L,
+    val folderPath: String = ""
 ) {
     val playTarget: String
         get() = filePath?.takeIf { java.io.File(it).canRead() } ?: uri
 
+    val displayTitle: String
+        get() = title.substringBeforeLast('.').ifBlank { title }
+
+    val extensionLabel: String
+        get() {
+            val ext = title.substringAfterLast('.', "").uppercase(Locale.US)
+            return if (ext.length in 2..5 && ext != title.uppercase(Locale.US)) ext else ""
+        }
+
     val durationText: String
-        get() = if (durationMs > 0L) formatTime(durationMs / 1000.0) else "--:--"
+        get() = if (durationMs > 0L) formatTime(durationMs / 1000.0) else ""
 
     val sizeText: String
         get() = when {
             sizeBytes >= 1024L * 1024L * 1024L -> String.format(Locale.US, "%.2f GB", sizeBytes / (1024.0 * 1024.0 * 1024.0))
             sizeBytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", sizeBytes / (1024.0 * 1024.0))
             sizeBytes >= 1024L -> String.format(Locale.US, "%.0f KB", sizeBytes / 1024.0)
+            else -> ""
+        }
+}
+
+data class MediaFolder(
+    val name: String,
+    val path: String,
+    val items: List<LibraryItem>
+) {
+    val count: Int get() = items.size
+    val latestItem: LibraryItem? get() = items.firstOrNull()
+    val totalSizeBytes: Long get() = items.sumOf { it.sizeBytes }
+    val totalSizeText: String
+        get() = when {
+            totalSizeBytes >= 1024L * 1024L * 1024L -> String.format(Locale.US, "%.1f GB", totalSizeBytes / (1024.0 * 1024.0 * 1024.0))
+            totalSizeBytes >= 1024L * 1024L -> String.format(Locale.US, "%.0f MB", totalSizeBytes / (1024.0 * 1024.0))
             else -> ""
         }
 }

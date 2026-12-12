@@ -19,14 +19,18 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.Rational
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -375,9 +379,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
         })
 
         binding.subSyncBtn.setOnClickListener { runSubtitleSyncCheck(isManual = true) }
-        binding.autoSyncBtn.setOnClickListener { toggleAutoSync() }
-        binding.boostBtn.setOnClickListener { toggleAudioBoost() }
-        binding.hudBtn.setOnClickListener { toggleHud() }
+        binding.moreToolsBtn.setOnClickListener { showMoreToolsSheet() }
 
         binding.lockBtn.setOnClickListener {
             isScreenLocked = true
@@ -401,19 +403,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
             binding.aspectBtn.text = next.shortLabel
             showOsd("Video: ${next.label}")
         }
-        binding.fastSeekBtn.setOnClickListener {
-            val next = !engine.fastSeekEnabled
-            engine.setFastSeek(next)
-            app.state.fastSeek = next
-            app.saveState()
-            syncAllBadges()
-            showOsd(if (next) "Fast Keyframe Seek" else "Exact Frame Seek")
-        }
-
-        binding.trimBtn.setOnClickListener { openTrimDialog() }
-        binding.screenshotBtn.setOnClickListener { captureScreenshot() }
         binding.rotateBtn.setOnClickListener { toggleOrientation() }
-        binding.pipBtn.setOnClickListener { enterPipIfSupported() }
         binding.playlistToggleBtn.setOnClickListener {
             setPlaylistDrawerVisible(binding.playlistDrawer.visibility != View.VISIBLE)
         }
@@ -640,22 +630,93 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
         }
     }
 
-    // ==================== AUDIO, SUBTITLE, SPEED, TRIM, SCREENSHOT ====================
+    // ==================== CLEAN ANDROID BOTTOM SHEETS (SPEED, AUDIO, SUBTITLES, MORE) ====================
+
+    private fun showActionSheet(title: String, entries: List<Pair<String, () -> Unit>>) {
+        val dlg = BottomSheetDialog(this)
+        val dp = resources.displayMetrics.density
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_bottom_sheet)
+            setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (20 * dp).toInt())
+        }
+        val handle = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams((36 * dp).toInt(), (4 * dp).toInt()).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = (12 * dp).toInt()
+            }
+            setBackgroundColor(0xFF3A4766.toInt())
+        }
+        val header = TextView(this).apply {
+            text = title
+            textSize = 15.5f
+            setTextColor(getColor(R.color.text_primary))
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding((4 * dp).toInt(), 0, (4 * dp).toInt(), (10 * dp).toInt())
+        }
+        root.addView(handle)
+        root.addView(header)
+
+        val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for ((label, action) in entries) {
+            val tv = TextView(this).apply {
+                text = label
+                textSize = 14f
+                val isChecked = label.startsWith("✓ ")
+                setTextColor(getColor(if (isChecked) R.color.accent_orange_light else R.color.text_primary))
+                setTypeface(null, if (isChecked) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = (46 * dp).toInt()
+                setPadding((10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt(), (10 * dp).toInt())
+                setOnClickListener {
+                    dlg.dismiss()
+                    action()
+                }
+            }
+            listCol.addView(tv)
+        }
+        val scroll = ScrollView(this).apply {
+            addView(listCol)
+        }
+        root.addView(scroll)
+        dlg.setContentView(root)
+        dlg.show()
+    }
+
+    private fun showMoreToolsSheet() {
+        val entries = mutableListOf<Pair<String, () -> Unit>>()
+        entries.add((if (engine.audioBoostEnabled) "✓ " else "") + "Audio Boost (Loud 200%, Zero-Lag)" to { toggleAudioBoost() })
+        entries.add((if (app.state.autoSyncSubtitles) "✓ " else "") + "Auto-Sync Subtitles to Speech" to { toggleAutoSync() })
+        entries.add("Check Subtitle Sync Now" to { runSubtitleSyncCheck(isManual = true) })
+        entries.add((if (engine.fastSeekEnabled) "✓ " else "") + "Fast Zero-Lag Seek (±10s)" to {
+            val next = !engine.fastSeekEnabled
+            engine.setFastSeek(next)
+            app.state.fastSeek = next
+            app.saveState()
+            syncAllBadges()
+            showOsd(if (next) "Fast Keyframe Seek" else "Exact Frame Seek")
+        })
+        entries.add("Trim Clip (Lossless Cut)..." to { openTrimDialog() })
+        entries.add("Capture Screenshot" to { captureScreenshot() })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            entries.add("Picture-in-Picture (PiP)" to { enterPipIfSupported() })
+        }
+        entries.add((if (isHudVisible) "✓ " else "") + "Performance Stats HUD" to { toggleHud() })
+        showActionSheet("Player Tools", entries)
+    }
 
     private fun showSpeedPicker() {
         val speeds = doubleArrayOf(0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0)
-        val labels = speeds.map { s ->
+        val entries = speeds.map { s ->
             val tag = if (abs(s - 1.0) < 0.01) " (Normal)" else ""
-            val check = if (abs(engine.speed - s) < 0.03) " ✓" else ""
-            "${String.format(Locale.US, "%.2f", s).trimEnd('0').trimEnd('.')}x$tag$check"
-        }.toTypedArray()
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Playback Speed")
-            .setItems(labels) { _, which ->
-                engine.setSpeed(speeds[which])
-                showOsd("Speed ${binding.speedBtn.text}")
+            val check = if (abs(engine.speed - s) < 0.03) "✓ " else ""
+            val label = "$check${String.format(Locale.US, "%.2f", s).trimEnd('0').trimEnd('.')}x$tag"
+            label to {
+                engine.setSpeed(s)
+                showOsd("Speed ${String.format(Locale.US, "%.2f", s).trimEnd('0').trimEnd('.')}x")
             }
-            .show()
+        }
+        showActionSheet("Playback Speed", entries)
     }
 
     private fun showAudioMenu() {
@@ -676,10 +737,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
                 showOsd("Audio Track", t.displayName)
             })
         }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Audio Tracks")
-            .setItems(entries.map { it.first }.toTypedArray()) { _, which -> entries[which].second() }
-            .show()
+        showActionSheet("Audio & Boost", entries)
     }
 
     private fun showSubtitleMenu() {
@@ -726,10 +784,7 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
             })
         }
 
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Subtitles & Sync")
-            .setItems(entries.map { it.first }.toTypedArray()) { _, which -> entries[which].second() }
-            .show()
+        showActionSheet("Subtitles & Sync", entries)
     }
 
     private fun openSubtitleSearchDialog() {
@@ -821,29 +876,31 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
     private fun setSubSyncUi(state: SubSyncUiState, offsetSec: Double = 0.0) {
         when (state) {
             SubSyncUiState.CHECKING -> {
-                binding.subSyncBtn.text = "Checking..."
+                binding.subSyncBtn.visibility = View.VISIBLE
+                binding.subSyncBtn.text = "Syncing..."
                 binding.subSyncBtn.setBackgroundResource(R.drawable.bg_pill)
                 binding.subSyncBtn.setTextColor(getColor(R.color.accent_cyan))
             }
             SubSyncUiState.IN_SYNC -> {
+                binding.subSyncBtn.visibility = View.VISIBLE
                 binding.subSyncBtn.text = "In Sync ✓"
                 binding.subSyncBtn.setBackgroundResource(R.drawable.bg_pill_green)
                 binding.subSyncBtn.setTextColor(getColor(R.color.accent_green))
             }
             SubSyncUiState.SYNCED -> {
+                binding.subSyncBtn.visibility = View.VISIBLE
                 binding.subSyncBtn.text = String.format(Locale.US, "Sync %+.1fs ✓", offsetSec)
                 binding.subSyncBtn.setBackgroundResource(R.drawable.bg_pill_green)
                 binding.subSyncBtn.setTextColor(getColor(R.color.accent_green))
             }
             SubSyncUiState.UNCERTAIN -> {
+                binding.subSyncBtn.visibility = View.VISIBLE
                 binding.subSyncBtn.text = "Sync ⚠"
                 binding.subSyncBtn.setBackgroundResource(R.drawable.bg_pill)
                 binding.subSyncBtn.setTextColor(getColor(R.color.accent_amber))
             }
             SubSyncUiState.IDLE -> {
-                binding.subSyncBtn.text = "Sync"
-                binding.subSyncBtn.setBackgroundResource(R.drawable.bg_pill)
-                binding.subSyncBtn.setTextColor(getColor(R.color.text_primary))
+                binding.subSyncBtn.visibility = View.GONE
             }
         }
     }
@@ -1026,19 +1083,10 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
     }
 
     private fun syncAllBadges() {
-        binding.autoSyncBtn.text = if (app.state.autoSyncSubtitles) "Auto: ON" else "Auto: OFF"
-        binding.autoSyncBtn.setBackgroundResource(if (app.state.autoSyncSubtitles) R.drawable.bg_pill_green else R.drawable.bg_pill)
-        binding.autoSyncBtn.setTextColor(getColor(if (app.state.autoSyncSubtitles) R.color.accent_green else R.color.text_muted))
+        binding.audioTrackBtn.text = if (engine.audioBoostEnabled) "Audio+" else "Audio"
+        binding.audioTrackBtn.setBackgroundResource(if (engine.audioBoostEnabled) R.drawable.bg_pill_orange else R.drawable.bg_pill)
+        binding.audioTrackBtn.setTextColor(getColor(if (engine.audioBoostEnabled) R.color.accent_orange_light else R.color.text_primary))
 
-        binding.boostBtn.text = if (engine.audioBoostEnabled) "Boost" else "Boost Off"
-        binding.boostBtn.setBackgroundResource(if (engine.audioBoostEnabled) R.drawable.bg_pill_orange else R.drawable.bg_pill)
-        binding.boostBtn.setTextColor(getColor(if (engine.audioBoostEnabled) R.color.accent_orange_light else R.color.text_muted))
-
-        binding.fastSeekBtn.text = if (engine.fastSeekEnabled) "Fast Seek" else "Exact Seek"
-        binding.fastSeekBtn.setBackgroundResource(if (engine.fastSeekEnabled) R.drawable.bg_pill_green else R.drawable.bg_pill)
-        binding.fastSeekBtn.setTextColor(getColor(if (engine.fastSeekEnabled) R.color.accent_green else R.color.accent_amber))
-
-        binding.hudBtn.setTextColor(getColor(if (isHudVisible) R.color.accent_cyan else R.color.text_secondary))
         binding.aspectBtn.text = engine.aspectMode.shortLabel
         binding.speedBtn.text = "${String.format(Locale.US, "%.2f", engine.speed).trimEnd('0').trimEnd('.')}x"
         updateVolumeReadout(engine.volume)
@@ -1117,6 +1165,15 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
         super.onUserLeaveHint()
         if (engine.hasMedia && !engine.isPaused && engine.hasVideo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             enterPipIfSupported()
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode
+        // Pause active video BEFORE surfaceDestroyed() runs to guarantee zero MediaCodec stall on Back navigation.
+        if (!inPip && engine.hasMedia && engine.hasVideo && !engine.isPaused && !isChangingConfigurations) {
+            engine.setPause(true)
         }
     }
 
