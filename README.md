@@ -26,9 +26,9 @@ Grab the latest signed APK from [**Releases**](https://github.com/ahm-sayed/Lite
 
 | APK | Recommended For |
 | --- | --- |
-| `LiteVLC-Android-v1.1.1-arm64-v8a.apk` | **Recommended** — All modern 64-bit Android phones (~26.5 MB) |
-| `LiteVLC-Android-v1.1.1-armeabi-v7a.apk` | Older 32-bit Android phones (~25.2 MB) |
-| `LiteVLC-Android-v1.1.1-universal.apk` | Universal all-ABI APK (phones, tablets, emulators) |
+| `LiteVLC-Android-v1.2.0-arm64-v8a.apk` | **Recommended** — All modern 64-bit Android phones (~26.5 MB) |
+| `LiteVLC-Android-v1.2.0-armeabi-v7a.apk` | Older 32-bit Android phones (~25.2 MB) |
+| `LiteVLC-Android-v1.2.0-universal.apk` | Universal all-ABI APK (phones, tablets, emulators) |
 
 ## Building from Source
 

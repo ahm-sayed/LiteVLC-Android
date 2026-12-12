@@ -204,6 +204,18 @@ enum class AspectMode(
     fun next(): AspectMode = entries[(ordinal + 1) % entries.size]
 }
 
+data class SavedPlaylist(
+    val id: String,
+    var name: String,
+    val items: MutableList<PlaylistItem> = mutableListOf(),
+    var defaultShuffle: Boolean = false,
+    val createdAtMs: Long = System.currentTimeMillis()
+) {
+    val totalDurationMs: Long get() = items.sumOf { it.durationMs.coerceAtLeast(0L) }
+    val totalDurationText: String
+        get() = if (totalDurationMs > 0L) formatTime(totalDurationMs / 1000.0) else ""
+}
+
 data class AppPersistedState(
     var volume: Double = 100.0,
     var fastSeek: Boolean = true,
@@ -213,7 +225,9 @@ data class AppPersistedState(
     var preferredSubLang: String = "ara",
     val recentItems: MutableList<RecentItem> = mutableListOf(),
     val resumePositions: MutableMap<String, Double> = LinkedHashMap(),
-    val subtitleSyncCache: MutableMap<String, SavedSubtitleSync> = LinkedHashMap()
+    val subtitleSyncCache: MutableMap<String, SavedSubtitleSync> = LinkedHashMap(),
+    val savedPlaylists: MutableList<SavedPlaylist> = mutableListOf(),
+    val pinnedNotificationPlaylistIds: MutableSet<String> = LinkedHashSet()
 )
 
 fun formatTime(seconds: Double): String {

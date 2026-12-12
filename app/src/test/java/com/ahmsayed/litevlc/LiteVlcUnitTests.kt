@@ -1,10 +1,13 @@
 package com.ahmsayed.litevlc
 
+import com.ahmsayed.litevlc.models.AppPersistedState
 import com.ahmsayed.litevlc.models.LibraryItem
 import com.ahmsayed.litevlc.models.MediaProbeInfo
 import com.ahmsayed.litevlc.models.PlaylistItem
+import com.ahmsayed.litevlc.models.SavedPlaylist
 import com.ahmsayed.litevlc.services.AutoUpdaterService
 import com.ahmsayed.litevlc.services.MediaLibraryService
+import com.ahmsayed.litevlc.services.StateStore
 import com.ahmsayed.litevlc.services.PlaylistFileService
 import com.ahmsayed.litevlc.services.SemVer
 import com.ahmsayed.litevlc.services.SubtitleAutoSyncService
@@ -348,5 +351,34 @@ class LiteVlcUnitTests {
         assertEquals(2, folders.size)
         assertEquals("Download", folders[0].name)
         assertEquals("Movies", folders[1].name)
+    }
+
+    @Test
+    fun stateStore_roundtripsSavedPlaylistsAndPinnedNotifications() {
+        val state = AppPersistedState()
+        state.savedPlaylists.add(
+            SavedPlaylist(
+                id = "gym001",
+                name = "أغاني الجيم",
+                items = mutableListOf(
+                    PlaylistItem("/sdcard/Music/track1.mp3", "track1.mp3", 185_000L),
+                    PlaylistItem("/sdcard/Movies/clip2.mp4", "clip2.mp4", 420_000L)
+                ),
+                defaultShuffle = true
+            )
+        )
+        state.pinnedNotificationPlaylistIds.add("gym001")
+
+        val json = StateStore.toJsonString(state)
+        val restored = StateStore.fromJsonString(json)
+
+        assertEquals(1, restored.savedPlaylists.size)
+        val pl = restored.savedPlaylists[0]
+        assertEquals("gym001", pl.id)
+        assertEquals("أغاني الجيم", pl.name)
+        assertTrue(pl.defaultShuffle)
+        assertEquals(2, pl.items.size)
+        assertEquals(185_000L, pl.items[0].durationMs)
+        assertTrue(restored.pinnedNotificationPlaylistIds.contains("gym001"))
     }
 }

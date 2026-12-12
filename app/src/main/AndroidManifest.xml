@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT" />
 
     <!-- Android 13/14+ granular media access -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
@@ -69,7 +70,18 @@
                 <data android:mimeType="audio/x-mpegurl" />
                 <data android:mimeType="application/vnd.apple.mpegurl" />
             </intent-filter>
+
+            <!-- Direct Home Screen Shortcut & Notification Panel Saved Playlist launch -->
+            <intent-filter>
+                <action android:name="com.ahmsayed.litevlc.action.OPEN_SAVED_PLAYLIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="litevlc" android:host="playlist" />
+            </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".services.PlaylistNotificationReceiver"
+            android:exported="false" />
 
         <service
             android:name=".services.BackgroundAudioService"

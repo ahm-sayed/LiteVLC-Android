@@ -213,7 +213,7 @@ object AutoUpdaterService {
                 break
             }
 
-            val active = conn!!
+            val active = conn ?: throw IllegalStateException("No active download connection")
             val total = active.contentLengthLong.takeIf { it > 0L } ?: update.apkSizeBytes
             val buf = ByteArray(65536)
             var downloaded = 0L

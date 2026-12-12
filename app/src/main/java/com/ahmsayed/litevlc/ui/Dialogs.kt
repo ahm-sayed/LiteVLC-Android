@@ -2,20 +2,28 @@ package com.ahmsayed.litevlc.ui
 
 import android.app.AlertDialog
 import android.content.Context
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.ahmsayed.litevlc.LiteVlcApp
 import com.ahmsayed.litevlc.R
+import com.ahmsayed.litevlc.models.LibraryItem
 import com.ahmsayed.litevlc.models.MediaProbeInfo
+import com.ahmsayed.litevlc.models.PlaylistItem
+import com.ahmsayed.litevlc.models.SavedPlaylist
 import com.ahmsayed.litevlc.models.formatTime
+import com.google.android.material.switchmaterial.SwitchMaterial
 import com.ahmsayed.litevlc.services.AutoUpdaterService
 import com.ahmsayed.litevlc.services.ParsedMediaQuery
 import com.ahmsayed.litevlc.services.SubtitleAutoSyncService
@@ -526,6 +534,187 @@ object SubtitleSearchDialog {
             val title: TextView = v.findViewById(R.id.candTitle)
             val meta: TextView = v.findViewById(R.id.candMeta)
             val badge: TextView = v.findViewById(R.id.candBadge)
+        }
+    }
+}
+
+object SavedPlaylistEditorDialog {
+    fun show(
+        context: Context,
+        existing: SavedPlaylist?,
+        allVideos: List<LibraryItem>,
+        allAudio: List<LibraryItem>,
+        preselectedItem: LibraryItem? = null,
+        onSaved: (SavedPlaylist) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_playlist_editor, null)
+        val heading = view.findViewById<TextView>(R.id.plEditorHeading)
+        val nameInput = view.findViewById<EditText>(R.id.plNameInput)
+        val shuffleSwitch = view.findViewById<SwitchMaterial>(R.id.plAutoShuffleSwitch)
+        val tabVideos = view.findViewById<TextView>(R.id.pickerTabVideos)
+        val tabMusic = view.findViewById<TextView>(R.id.pickerTabMusic)
+        val selectAllBtn = view.findViewById<TextView>(R.id.pickerSelectAllBtn)
+        val searchInput = view.findViewById<EditText>(R.id.pickerSearchInput)
+        val recycler = view.findViewById<RecyclerView>(R.id.pickerRecycler)
+        val countText = view.findViewById<TextView>(R.id.pickerSelectedCount)
+        val saveBtn = view.findViewById<TextView>(R.id.plSaveBtn)
+
+        heading.text = if (existing == null) "Create Playlist" else "Edit Playlist"
+        nameInput.setText(existing?.name.orEmpty())
+        shuffleSwitch.isChecked = existing?.defaultShuffle ?: false
+
+        // Map of target URI -> PlaylistItem preserving insertion order
+        val selectedMap = LinkedHashMap<String, PlaylistItem>()
+        if (existing != null) {
+            for (item in existing.items) {
+                selectedMap[item.uri] = PlaylistItem(item.uri, item.title, item.durationMs)
+            }
+        }
+        if (preselectedItem != null) {
+            selectedMap[preselectedItem.playTarget] = PlaylistItem(
+                preselectedItem.playTarget,
+                preselectedItem.title,
+                preselectedItem.durationMs
+            )
+        }
+
+        var showingMusic = preselectedItem?.isAudio ?: (allVideos.isEmpty() && allAudio.isNotEmpty())
+        var query = ""
+
+        fun updateCount() {
+            val n = selectedMap.size
+            countText.text = "$n item${if (n == 1) "" else "s"} selected"
+        }
+
+        val pickerAdapter = PickerAdapter(selectedMap) { updateCount() }
+        recycler.layoutManager = LinearLayoutManager(context)
+        recycler.adapter = pickerAdapter
+
+        fun renderPicker() {
+            tabVideos.text = "Videos (${allVideos.size})"
+            tabMusic.text = "Music (${allAudio.size})"
+            tabVideos.setBackgroundResource(if (!showingMusic) R.drawable.bg_pill_orange else R.drawable.bg_pill)
+            tabVideos.setTextColor(context.getColor(if (!showingMusic) R.color.accent_orange_light else R.color.text_secondary))
+            tabMusic.setBackgroundResource(if (showingMusic) R.drawable.bg_pill_orange else R.drawable.bg_pill)
+            tabMusic.setTextColor(context.getColor(if (showingMusic) R.color.accent_orange_light else R.color.text_secondary))
+
+            val base = if (showingMusic) allAudio else allVideos
+            val q = query.lowercase(java.util.Locale.US)
+            val filtered = if (q.isEmpty()) base else base.filter {
+                it.title.lowercase(java.util.Locale.US).contains(q) ||
+                    it.folderName.lowercase(java.util.Locale.US).contains(q)
+            }
+            pickerAdapter.submit(filtered)
+            val allChecked = filtered.isNotEmpty() && filtered.all { selectedMap.containsKey(it.playTarget) }
+            selectAllBtn.text = if (allChecked) "Clear Tab" else "Select All"
+            updateCount()
+        }
+
+        tabVideos.setOnClickListener { showingMusic = false; renderPicker() }
+        tabMusic.setOnClickListener { showingMusic = true; renderPicker() }
+
+        selectAllBtn.setOnClickListener {
+            val visible = pickerAdapter.currentItems()
+            val allChecked = visible.isNotEmpty() && visible.all { selectedMap.containsKey(it.playTarget) }
+            if (allChecked) {
+                for (it in visible) selectedMap.remove(it.playTarget)
+            } else {
+                for (it in visible) {
+                    selectedMap[it.playTarget] = PlaylistItem(it.playTarget, it.title, it.durationMs)
+                }
+            }
+            renderPicker()
+        }
+
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                query = s?.toString()?.trim().orEmpty()
+                renderPicker()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        renderPicker()
+
+        val dlg = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setView(view)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dlg.show()
+
+        saveBtn.setOnClickListener {
+            val name = nameInput.text.toString().trim().ifBlank {
+                "Playlist ${(LiteVlcApp.instance.state.savedPlaylists.size + 1)}"
+            }
+            if (selectedMap.isEmpty()) {
+                Toast.makeText(context, "Select at least 1 video or song", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val result = if (existing != null) {
+                existing.name = name
+                existing.defaultShuffle = shuffleSwitch.isChecked
+                existing.items.clear()
+                existing.items.addAll(selectedMap.values)
+                existing
+            } else {
+                SavedPlaylist(
+                    id = java.util.UUID.randomUUID().toString().substring(0, 8),
+                    name = name,
+                    items = selectedMap.values.toMutableList(),
+                    defaultShuffle = shuffleSwitch.isChecked
+                )
+            }
+            onSaved(result)
+            dlg.dismiss()
+        }
+    }
+
+    private class PickerAdapter(
+        private val selectedMap: LinkedHashMap<String, PlaylistItem>,
+        private val onChanged: () -> Unit
+    ) : RecyclerView.Adapter<PickerAdapter.VH>() {
+
+        private var items: List<LibraryItem> = emptyList()
+
+        fun submit(newItems: List<LibraryItem>) {
+            items = newItems
+            notifyDataSetChanged()
+        }
+
+        fun currentItems(): List<LibraryItem> = items
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_media_picker_row, parent, false)
+            return VH(v)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val item = items[position]
+            val key = item.playTarget
+            val checked = selectedMap.containsKey(key)
+            holder.checkbox.isChecked = checked
+            holder.title.text = item.displayTitle
+            holder.meta.text = listOf(item.folderName, item.durationText, item.sizeText)
+                .filter { it.isNotBlank() }
+                .joinToString("  •  ")
+            holder.itemView.setOnClickListener {
+                if (selectedMap.containsKey(key)) {
+                    selectedMap.remove(key)
+                } else {
+                    selectedMap[key] = PlaylistItem(key, item.title, item.durationMs)
+                }
+                notifyItemChanged(position)
+                onChanged()
+            }
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val checkbox: CheckBox = v.findViewById(R.id.pickerCheckbox)
+            val title: TextView = v.findViewById(R.id.pickerItemTitle)
+            val meta: TextView = v.findViewById(R.id.pickerItemMeta)
         }
     }
 }

@@ -25,11 +25,14 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import com.ahmsayed.litevlc.models.SavedPlaylist
+import com.ahmsayed.litevlc.services.PlaylistShortcutService
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -66,8 +69,11 @@ import kotlin.math.roundToInt
 class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Listener {
 
     companion object {
+        const val ACTION_OPEN_SAVED_PLAYLIST = "com.ahmsayed.litevlc.action.OPEN_SAVED_PLAYLIST"
         const val EXTRA_START_FROM_APP_PLAYLIST = "start_from_app_playlist"
         const val EXTRA_OPEN_DRAWER = "open_drawer"
+        const val EXTRA_SAVED_PLAYLIST_ID = "saved_playlist_id"
+        const val EXTRA_SHUFFLE_ON_START = "shuffle_on_start"
     }
 
     private lateinit var binding: ActivityPlayerBinding
@@ -241,6 +247,38 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
 
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
+
+        // Direct launch from Home Screen Shortcut, Notification Panel Pin, or Saved Playlists tab
+        val savedPlId = intent.getStringExtra(EXTRA_SAVED_PLAYLIST_ID)
+            ?: intent.data?.takeIf { it.scheme == "litevlc" && it.host == "playlist" }?.lastPathSegment
+        if (!savedPlId.isNullOrBlank()) {
+            val savedPl = app.state.savedPlaylists.firstOrNull { it.id == savedPlId }
+            if (savedPl == null || savedPl.items.isEmpty()) {
+                Toast.makeText(this, "Saved playlist not found or empty", Toast.LENGTH_SHORT).show()
+                finish()
+                return
+            }
+            val shuffleFromQuery = intent.data?.getQueryParameter("shuffle")?.equals("true", true) == true
+            val shouldShuffle = if (intent.hasExtra(EXTRA_SHUFFLE_ON_START)) {
+                intent.getBooleanExtra(EXTRA_SHUFFLE_ON_START, savedPl.defaultShuffle)
+            } else {
+                shuffleFromQuery || savedPl.defaultShuffle
+            }
+            val list = savedPl.items.map { PlaylistItem(it.uri, it.title, it.durationMs) }.toMutableList()
+            if (shouldShuffle && list.size >= 2) {
+                list.shuffle()
+            }
+            app.activePlaylist.clear()
+            app.activePlaylist.addAll(list)
+            refreshPlaylistUi()
+            playIndex(0)
+            showOsd(
+                if (shouldShuffle) "🔀 Mixed: ${savedPl.name}" else savedPl.name,
+                "${list.size} item${if (list.size == 1) "" else "s"}",
+                2200L
+            )
+            return
+        }
 
         // Direct ACTION_VIEW from File Manager / Telegram / Browser
         if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
@@ -543,10 +581,43 @@ class PlayerActivity : AppCompatActivity(), SurfaceHolder.Callback, MpvEngine.Li
             if (app.activePlaylist.isEmpty()) {
                 showOsd("Playlist is Empty", "Add files first")
             } else {
-                savePlaylistLauncher.launch("LiteVLC_Playlist.xspf")
+                showActionSheet(
+                    "Save Current Playlist (${app.activePlaylist.size})",
+                    listOf(
+                        "📋  Save to LiteVLC Playlists (Home Shortcut / Pin)" to { promptSaveCurrentQueueAsPlaylist() },
+                        "💾  Export as VLC File (.xspf)" to { savePlaylistLauncher.launch("LiteVLC_Playlist.xspf") }
+                    )
+                )
             }
         }
         refreshPlaylistUi()
+    }
+
+    private fun promptSaveCurrentQueueAsPlaylist() {
+        val input = EditText(this).apply {
+            hint = "Playlist name (e.g. Favorites)"
+            setTextColor(getColor(R.color.text_primary))
+            setHintTextColor(getColor(R.color.text_muted))
+            setPadding(44, 32, 44, 24)
+            isSingleLine = true
+        }
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Save to LiteVLC Playlists")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString().trim().ifBlank { "Playlist ${app.state.savedPlaylists.size + 1}" }
+                val pl = SavedPlaylist(
+                    id = java.util.UUID.randomUUID().toString().substring(0, 8),
+                    name = name,
+                    items = app.activePlaylist.map { PlaylistItem(it.uri, it.title, it.durationMs) }.toMutableList()
+                )
+                app.state.savedPlaylists.add(0, pl)
+                app.saveState()
+                PlaylistShortcutService.syncDynamicShortcuts(this, app.state.savedPlaylists)
+                showOsd("Playlist Saved ✓", "Open Playlists tab to pin or shortcut", 2400L)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun shufflePlaylist() {
